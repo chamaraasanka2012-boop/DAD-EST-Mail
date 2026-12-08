@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "Account": {
+      "title": "Account",
+      "description": "Department officer or admin login account with scrypt password hash",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 80 },
+        "passwordHash": { "type": "string", "maxLength": 300 },
+        "fullName": { "type": "string", "maxLength": 200 },
+        "designation": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "officer"] },
+        "schemaVersion": { "type": "integer" },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "username", "passwordHash", "fullName", "role", "createdAt", "createdBy"]
+    },
+    "Letter": {
+      "title": "Letter",
+      "description": "Received letter record entered by an officer with status tracking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "officerId": { "type": "string", "maxLength": 128 },
+        "officerUsername": { "type": "string", "maxLength": 80 },
+        "officerName": { "type": "string", "maxLength": 200 },
+        "sender": { "type": "string", "maxLength": 300 },
+        "letterDate": { "type": "string", "maxLength": 40 },
+        "letterNumber": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 500 },
+        "receivedDate": { "type": "string", "maxLength": 40 },
+        "receivedMedium": {
+          "type": "string",
+          "enum": [
+            "සාමාන්‍ය තැපෑල",
+            "ලියාපදිංචි තැපෑල",
+            "අතින් භාරදීම",
+            "විද්‍යුත් තැපෑල (Email)",
+            "WhatsApp",
+            "ෆැක්ස් (Fax)",
+            "වෙනත්"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ක්‍රියා කිරීමට ඇති", "ක්‍රියා කරමින් පවතී", "වැඩ අවසන්"]
+        },
+        "fileNumber": { "type": "string", "maxLength": 120 },
+        "replySentDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": [
+        "id",
+        "officerId",
+        "officerUsername",
+        "officerName",
+        "sender",
+        "letterDate",
+        "letterNumber",
+        "subject",
+        "receivedDate",
+        "status",
+        "createdAt"
+      ]
+    },
+    "SheetConfig": {
+      "title": "SheetConfig",
+      "description": "Shared Google Sheets link metadata synchronized across office computers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "spreadsheetId": { "type": "string", "maxLength": 200 },
+        "spreadsheetTitle": { "type": "string", "maxLength": 200 },
+        "sheetName": { "type": "string", "maxLength": 120 },
+        "spreadsheetUrl": { "type": "string", "maxLength": 500 },
+        "linkedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "lastSyncedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "id",
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "sheetName",
+        "spreadsheetUrl",
+        "linkedBy",
+        "updatedAt"
+      ]
+    },
+    "PrimaryDeviceConfig": {
+      "title": "PrimaryDeviceConfig",
+      "description": "Cryptographic hash binding primary computer privileges such as letter deletion",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "deviceTokenHash": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 120 },
+        "registeredBy": { "type": "string", "maxLength": 200 },
+        "registeredAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "id",
+        "deviceTokenHash",
+        "deviceLabel",
+        "registeredBy",
+        "registeredAt"
+      ]
+    },
+    "SystemRelease": {
+      "title": "SystemRelease",
+      "description": "Published system release metadata used to notify and upgrade connected office computers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "releaseVersion": { "type": "string", "maxLength": 60 },
+        "schemaVersion": { "type": "integer" },
+        "publishedAt": { "type": "string", "maxLength": 60 },
+        "publishedBy": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "releaseVersion", "schemaVersion", "publishedAt", "publishedBy"]
+    },
+    "RecoveryRequest": {
+      "title": "RecoveryRequest",
+      "description": "Officer or Admin username/password recovery request reviewed and resolved by an Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 200 },
+        "currentUsername": { "type": "string", "maxLength": 80 },
+        "targetRole": { "type": "string", "enum": ["admin", "officer"] },
+        "forgotType": { "type": "string", "enum": ["password", "username", "both"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "resolved", "dismissed"] },
+        "requestedAt": { "type": "string", "maxLength": 60 },
+        "resolvedAt": { "type": "string", "maxLength": 60 },
+        "resolvedBy": { "type": "string", "maxLength": 200 },
+        "assignedUsername": { "type": "string", "maxLength": 80 }
+      },
+      "required": [
+        "id",
+        "accountId",
+        "fullName",
+        "currentUsername",
+        "targetRole",
+        "forgotType",
+        "status",
+        "requestedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Collection of Officer and Admin accounts"
+    },
+    "/letters/{letterId}": {
+      "schema": { "$ref": "#/entities/Letter" },
+      "description": "Collection of officer-entered letters"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SheetConfig" },
+      "description": "Shared integration settings such as linked Google Sheets"
+    },
+    "/device_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/PrimaryDeviceConfig" },
+      "description": "Primary computer lock record restricting letter deletion to the owner PC"
+    },
+    "/system_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/SystemRelease" },
+      "description": "Latest published application release metadata for client computer updates"
+    },
+    "/recovery_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RecoveryRequest" },
+      "description": "Forgot username/password recovery requests submitted for Admin resolution"
+    }
+  }
+}
+

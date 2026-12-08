@@ -1,0 +1,8 @@
+{
+  "name": "Copy of ලිපි ලේඛනගත කිරීමේ සහ පසු විපරම් පද්ධතිය - ගොවිජන සංවර්ධන දෙපාර්තමේන්තුව",
+  "description": "Department of Agrarian Development - Establishment Division Letter Management and 4-Step Tracking System with AI OCR, Officer Management, and Follow-up Automation",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

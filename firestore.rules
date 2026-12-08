@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'agremp807@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isDocOwner(data) {
+      return isVerifiedUser() && ('ownerId' in data) && data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAccount(data) {
+      return data.keys().hasAll([
+          'id',
+          'username',
+          'passwordHash',
+          'fullName',
+          'role',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'username',
+          'passwordHash',
+          'fullName',
+          'designation',
+          'role',
+          'schemaVersion',
+          'createdAt',
+          'createdBy',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 80
+        && data.passwordHash is string && data.passwordHash.size() >= 10 && data.passwordHash.size() <= 300
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 200
+        && (!('designation' in data) || (data.designation is string && data.designation.size() <= 200))
+        && data.role in ['admin', 'officer']
+        && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 1000))
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
+    }
+
+    function isValidLetter(data) {
+      return data.keys().hasAll([
+          'id',
+          'officerId',
+          'officerUsername',
+          'officerName',
+          'sender',
+          'letterDate',
+          'letterNumber',
+          'subject',
+          'receivedDate',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'officerId',
+          'officerUsername',
+          'officerName',
+          'sender',
+          'letterDate',
+          'letterNumber',
+          'subject',
+          'receivedDate',
+          'receivedMedium',
+          'status',
+          'fileNumber',
+          'replySentDate',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.officerId is string && data.officerId.size() >= 1 && data.officerId.size() <= 128
+        && data.officerUsername is string && data.officerUsername.size() >= 1 && data.officerUsername.size() <= 80
+        && data.officerName is string && data.officerName.size() >= 1 && data.officerName.size() <= 200
+        && data.sender is string && data.sender.size() >= 1 && data.sender.size() <= 300
+        && data.letterDate is string && data.letterDate.size() >= 1 && data.letterDate.size() <= 40
+        && data.letterNumber is string && data.letterNumber.size() >= 1 && data.letterNumber.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 500
+        && data.receivedDate is string && data.receivedDate.size() >= 1 && data.receivedDate.size() <= 40
+        && (!('receivedMedium' in data) || (data.receivedMedium in ['සාමාන්‍ය තැපෑල', 'ලියාපදිංචි තැපෑල', 'අතින් භාරදීම', 'විද්‍යුත් තැපෑල (Email)', 'WhatsApp', 'ෆැක්ස් (Fax)', 'වෙනත්']))
+        && data.status in ['ක්‍රියා කිරීමට ඇති', 'ක්‍රියා කරමින් පවතී', 'වැඩ අවසන්']
+        && (!('fileNumber' in data) || (data.fileNumber is string && data.fileNumber.size() <= 120))
+        && (!('replySentDate' in data) || (data.replySentDate is string && data.replySentDate.size() <= 40))
+        && data.createdAt is string && data.createdAt.size() <= 60
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 200));
+    }
+
+    function isValidSheetConfig(data) {
+      return data.keys().hasAll([
+          'id',
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'sheetName',
+          'spreadsheetUrl',
+          'linkedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'sheetName',
+          'spreadsheetUrl',
+          'linkedBy',
+          'updatedAt',
+          'lastSyncedAt'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.spreadsheetId is string && data.spreadsheetId.size() >= 1 && data.spreadsheetId.size() <= 200
+        && data.spreadsheetTitle is string && data.spreadsheetTitle.size() >= 1 && data.spreadsheetTitle.size() <= 200
+        && data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 120
+        && data.spreadsheetUrl is string && data.spreadsheetUrl.size() >= 1 && data.spreadsheetUrl.size() <= 500
+        && data.spreadsheetUrl.matches('^https://docs\\.google\\.com/spreadsheets/.*')
+        && data.linkedBy is string && data.linkedBy.size() >= 1 && data.linkedBy.size() <= 200
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 60
+        && (!('lastSyncedAt' in data) || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 60));
+    }
+
+    function isValidDeviceLock(data) {
+      return data.keys().hasAll([
+          'id',
+          'deviceTokenHash',
+          'deviceLabel',
+          'registeredBy',
+          'registeredAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'deviceTokenHash',
+          'deviceLabel',
+          'registeredBy',
+          'registeredAt'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.deviceTokenHash is string && data.deviceTokenHash.size() >= 32 && data.deviceTokenHash.size() <= 128
+        && data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 120
+        && data.registeredBy is string && data.registeredBy.size() >= 1 && data.registeredBy.size() <= 200
+        && data.registeredAt is string && data.registeredAt.size() >= 1 && data.registeredAt.size() <= 60;
+    }
+
+    function isValidSystemRelease(data) {
+      return data.keys().hasAll([
+          'id',
+          'releaseVersion',
+          'schemaVersion',
+          'publishedAt',
+          'publishedBy'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'releaseVersion',
+          'schemaVersion',
+          'publishedAt',
+          'publishedBy',
+          'notes'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.releaseVersion is string && data.releaseVersion.size() >= 1 && data.releaseVersion.size() <= 60
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 1000
+        && data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 60
+        && data.publishedBy is string && data.publishedBy.size() >= 1 && data.publishedBy.size() <= 200
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidRecoveryRequest(data) {
+      return data.keys().hasAll([
+          'id',
+          'accountId',
+          'fullName',
+          'currentUsername',
+          'targetRole',
+          'forgotType',
+          'status',
+          'requestedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'accountId',
+          'fullName',
+          'currentUsername',
+          'targetRole',
+          'forgotType',
+          'note',
+          'status',
+          'requestedAt',
+          'resolvedAt',
+          'resolvedBy',
+          'assignedUsername'
+        ])
+        && isValidId(data.id)
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128))
+        && data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 200
+        && data.currentUsername is string && data.currentUsername.size() >= 1 && data.currentUsername.size() <= 80
+        && data.targetRole in ['admin', 'officer']
+        && data.forgotType in ['password', 'username', 'both']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.status in ['pending', 'resolved', 'dismissed']
+        && data.requestedAt is string && data.requestedAt.size() >= 1 && data.requestedAt.size() <= 60
+        && (!('resolvedAt' in data) || (data.resolvedAt is string && data.resolvedAt.size() <= 60))
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 200))
+        && (!('assignedUsername' in data) || (data.assignedUsername is string && data.assignedUsername.size() <= 80));
+    }
+
+    // --- Collection: accounts ---
+    match /accounts/{accountId} {
+      allow get: if isValidId(accountId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.role in ['admin', 'officer']);
+
+      allow create: if isVerifiedUser()
+        && isValidId(accountId)
+        && isValidAccount(incoming())
+        && incoming().id == accountId
+        && (isAdmin() || (isDocOwner(incoming()) && incoming().role == 'officer'));
+
+      allow update: if isVerifiedUser()
+        && isValidId(accountId)
+        && isValidAccount(incoming())
+        && incoming().id == existing().id
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(accountId) && isAdmin();
+    }
+
+    // --- Collection: letters ---
+    match /letters/{letterId} {
+      allow get: if isValidId(letterId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.officerId is string);
+
+      allow create: if isVerifiedUser()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().id == letterId
+        && (isAdmin() || (isDocOwner(incoming()) && incoming().status == 'ක්‍රියා කිරීමට ඇති'));
+
+      allow update: if isVerifiedUser()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().id == existing().id
+        && incoming().officerId == existing().officerId
+        && incoming().createdAt == existing().createdAt
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && (
+          incoming().status != 'වැඩ අවසන්'
+          || existing().status == 'වැඩ අවසන්'
+          || (
+            ('fileNumber' in incoming()) && incoming().fileNumber is string && incoming().fileNumber.size() >= 1
+            && ('replySentDate' in incoming()) && incoming().replySentDate is string && incoming().replySentDate.size() >= 1
+          )
+        )
+        && (
+          isAdmin()
+          || (
+            existing().status != 'වැඩ අවසන්'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'fileNumber', 'replySentDate', 'updatedAt', 'updatedBy'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(letterId) && isAdmin();
+    }
+
+    // --- Collection: admins ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isBootstrappedAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+
+    // --- Collection: settings ---
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.spreadsheetId is string);
+
+      allow create: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidSheetConfig(incoming())
+        && incoming().id == settingId
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidSheetConfig(incoming())
+        && incoming().id == existing().id
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(settingId) && isAdmin();
+    }
+
+    // --- Collection: device_locks ---
+    match /device_locks/{lockId} {
+      allow get: if isValidId(lockId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.deviceTokenHash is string);
+
+      allow create: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidDeviceLock(incoming())
+        && incoming().id == lockId
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidDeviceLock(incoming())
+        && incoming().id == existing().id
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(lockId) && isAdmin();
+    }
+
+    // --- Collection: system_releases ---
+    match /system_releases/{releaseId} {
+      allow get: if isValidId(releaseId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.releaseVersion is string);
+
+      allow create: if isVerifiedUser()
+        && isValidId(releaseId)
+        && isValidSystemRelease(incoming())
+        && incoming().id == releaseId
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(releaseId)
+        && isValidSystemRelease(incoming())
+        && incoming().id == existing().id
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(releaseId) && isAdmin();
+    }
+
+    // --- Collection: recovery_requests ---
+    match /recovery_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isVerifiedUser() && existing().id is string));
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.id is string && resource.data.accountId is string);
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidRecoveryRequest(incoming())
+        && incoming().id == requestId
+        && incoming().status == 'pending'
+        && (isAdmin() || isDocOwner(incoming()));
+
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidRecoveryRequest(incoming())
+        && incoming().id == existing().id
+        && (!('ownerId' in existing()) || (('ownerId' in incoming()) && incoming().ownerId == existing().ownerId))
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(requestId) && isAdmin();
+    }
+  }
+}
